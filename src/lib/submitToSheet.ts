@@ -34,7 +34,9 @@ export async function submitToSheet(data: FormPayload): Promise<void> {
   const payload = {
     timestamp: new Date().toLocaleString("en-PK", { timeZone: "Asia/Karachi" }),
     name: data.name,
-    phone: data.phone,
+    // Leading apostrophe makes Sheets store the number as text, so "+92…" is not
+    // parsed as a formula (#ERROR!) and the leading 0 of "03…" is kept.
+    phone: data.phone ? "'" + data.phone.trim() : "",
     category: data.category,
     preferred_date: data.date || "Flexible",
     message: data.message || "",
@@ -45,6 +47,7 @@ export async function submitToSheet(data: FormPayload): Promise<void> {
   await fetch(SHEET_ENDPOINT, {
     method: "POST",
     mode: "no-cors",
+    keepalive: true,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
