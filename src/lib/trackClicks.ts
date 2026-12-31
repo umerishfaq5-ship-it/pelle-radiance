@@ -1,7 +1,7 @@
 import { submitToSheet } from "@/lib/submitToSheet";
 
 /**
- * Logs every WhatsApp and phone-call click on the site to the leads sheet
+ * Logs every WhatsApp, phone-call, email and booking-button (CTA) click on the site to the leads sheet
  * (Appointments tab), with the page it came from. These rows carry no name or
  * number — the visitor's details only appear when they actually message or call.
  */
@@ -12,22 +12,32 @@ export function trackLeadClicks() {
   document.addEventListener(
     "click",
     (e) => {
-      const a = (e.target as HTMLElement | null)?.closest?.("a") as HTMLAnchorElement | null;
+      const a = (e.target as HTMLElement | null)?.closest?.("a, button") as
+        | HTMLAnchorElement
+        | HTMLButtonElement
+        | null;
       if (!a) return;
-      const href = a.href || "";
+      const href = (a as HTMLAnchorElement).href || "";
+      const label = (a.textContent || a.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 80);
       const isWa = /wa\.me|api\.whatsapp\.com|whatsapp:/i.test(href);
       const isCall = href.startsWith("tel:");
-      if (!isWa && !isCall) return;
+      const isMail = href.startsWith("mailto:");
+      // Booking / contact buttons (e.g. "Book Now" that opens the popup). Form submit
+      // buttons are skipped — the form itself is saved as a lead.
+      const isCta =
+        !(a instanceof HTMLButtonElement && a.type === "submit") &&
+        /book|consult|appointment|contact|enquir|inquir|apply|call|whatsapp|get started|quote/i.test(label);
+      if (!isWa && !isCall && !isMail && !isCta) return;
       const now = Date.now();
       if (now - last < 3000) return; // ignore double clicks
       last = now;
-      const label = (a.textContent || a.getAttribute("aria-label") || "").trim().slice(0, 80);
+      const kind = isWa ? "WhatsApp" : isCall ? "Call" : isMail ? "Email" : "CTA";
       submitToSheet({
-        name: isWa ? "WhatsApp click" : "Call click",
+        name: `${kind} click`,
         phone: "",
         category: location.pathname,
         message: `Page: ${location.pathname}${label ? ` · Button: ${label}` : ""}`,
-        source: isWa ? "WhatsApp Click" : "Call Click",
+        source: `${kind} Click`,
       }).catch(() => {});
     },
     { capture: true }
